@@ -1,0 +1,43 @@
+<!doctype html><html lang="de-CH"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>K-Laby · Drehmomentrechner</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf2f1;color:#183936;font:16px/1.5 system-ui,sans-serif}main{max-width:1060px;margin:auto;padding:5vh 20px}header{border-bottom:1px solid #a8bab4;padding-bottom:20px}small{font-weight:650;letter-spacing:.08em;color:#49716a}h1{font-size:clamp(30px,5vw,54px);letter-spacing:-.055em;margin:6px 0}h2{font-size:20px;margin:0 0 16px}section{display:grid;grid-template-columns:minmax(270px,.86fr) minmax(300px,1.14fr);gap:20px;margin-top:24px}article,details{background:white;border:1px solid #cbd7d3;border-radius:14px;padding:24px}label{display:block;font-size:14px;font-weight:600;margin:14px 0 4px}select,input{width:100%;font:inherit;background:#fafcfb;border:1px solid #9bb0aa;border-radius:6px;padding:10px;color:inherit}#out{background:#123c37;color:#fff}#out h3{font-weight:500;margin:0}strong.value{font-size:clamp(32px,5vw,50px);letter-spacing:-.05em;color:#a7f1ca}#out p{margin:7px 0}#out hr{border:0;border-top:1px solid #50706c;margin:16px 0}details{margin-top:18px}summary{cursor:pointer;font-weight:600}img{max-width:100%;height:auto}figure{margin:18px 0}figcaption,.hint{font-size:13px}p{margin:8px 0} @media(max-width:700px){section{grid-template-columns:1fr}main{padding:20px 12px}article{padding:18px}}
+</style><main><header><small>K-LABY</small><h1>Drehmomentrechner</h1><p>Gewindegrösse auswählen und das gewünschte Drehmoment an der Schraubverbindung eingeben.</p></header><section><article><h2>Berechnung</h2>
+<label for="group">Gewindegrösse</label><select id="group"><option>M24</option><option>M30</option><option>M36</option></select>
+<label for="moment">Gewünschtes Drehmoment an der Schraube (Nm)</label><input type="number" id="moment" min="0" step="any" value="300">
+</article><article id="out" aria-live="polite"></article></section>
+<details open><summary>Massskizze und Herleitung</summary><svg viewBox="0 0 680 185" style="width:100%;max-width:780px" role="img" aria-labelledby="title"><title id="title">Wirksame Längen bei Beta null Grad, schematisch</title>
+<path d="M65 75 L65 54 L210 54 L210 75" fill="none" stroke="#26a079" stroke-width="14" stroke-linejoin="round"/><path d="M210 75 H575" stroke="#73898a" stroke-width="13"/><path d="M530 75 H610" stroke="#183936" stroke-width="24" stroke-linecap="round"/>
+<g fill="#fff" stroke="#173c38" stroke-width="3"><circle cx="65" cy="75" r="8"/><rect x="202" y="67" width="16" height="16"/></g><path d="M65 90v40m145-40v40m365-40v40M65 120H575" fill="none" stroke="#345953" stroke-width="2"/>
+<g font-family="system-ui" font-size="17" fill="#173c38"><text x="20" y="28">Schraubenachse</text><text x="185" y="28">Vierkant</text><text x="526" y="28">Griffmitte</text><text id="lt" x="65" y="155"></text><text id="lh" x="340" y="155"></text></g></svg>
+<p>Wirksame Längen in Kraftrichtung senkrecht projiziert, schematisch bei β = 0°. Die Handkraft F wirkt quer zum Schlüssel. Für eine Kraft F in Newton werden die Hebelarme in Meter umgerechnet.</p>
+<p>M<sub>eq</sub> = F × L<sub>H</sub><br>M<sub>eff</sub> = F × (L<sub>H</sub> + L<sub>T</sub>)</p><p>Aus der ersten Gleichung folgt F = M<sub>eq</sub> / L<sub>H</sub>. Eingesetzt in die zweite ergibt sich M<sub>eff</sub> = M<sub>eq</sub> × (L<sub>H</sub> + L<sub>T</sub>) / L<sub>H</sub>. Nach dem Einstellwert aufgelöst ergibt das M<sub>eq</sub> = M<sub>eff</sub> × L<sub>H</sub> / (L<sub>H</sub> + L<sub>T</sub>). Im Längenverhältnis kürzt sich die Einheit mm.</p></details></main>
+<script>
+const byId=id=>document.getElementById(id);
+const groups=[{a:1,t:184.36,target:300},{a:1,t:184.36,target:600},{a:2,t:185.61,target:1400}];
+const tools=[{name:'Schlüssel 1 · GEDORE ¾″ · 155–760 Nm',h:719,min:155,max:760,step:10},{name:'Schlüssel 2 · GEDORE 1″ · 600–1’500 Nm',h:1473,min:600,max:1500,step:25}];
+const fmt=n=>n.toLocaleString('de-CH',{maximumFractionDigits:2});
+function render(){
+ const g=groups[byId('group').selectedIndex];
+ const k=tools[g.a-1];
+ byId('lt').textContent='Lₜ = '+fmt(g.t)+' mm';byId('lh').textContent='Lₕ = '+fmt(k.h)+' mm';
+ const n=byId('moment').valueAsNumber;
+ const out=byId('out');
+ if(!(n>0 && Number.isFinite(n))){out.textContent='Gib ein positives Drehmoment in Nm ein.';return;}
+ {
+   const factor=1+g.t/k.h;
+   const ideal=n/factor;
+   if(ideal<k.min-1e-8||ideal>k.max+1e-8){out.textContent='Adapter '+g.a+' gehört zu '+k.name+'. Erforderlich wären '+fmt(n)+' × '+fmt(k.h)+' / ('+fmt(k.h)+' + '+fmt(g.t)+') = '+fmt(ideal)+' Nm. Dieser Wert liegt ausserhalb des Einstellbereichs.';return;}
+   const candidates=[k.min,k.max,Math.floor(ideal/k.step)*k.step,Math.ceil(ideal/k.step)*k.step]
+     .filter(x=>x>=k.min && x<=k.max);
+   candidates.sort((a,b)=>Math.abs(a-ideal)-Math.abs(b-ideal)||a-b);
+   const setting=candidates[0],actual=setting*factor;
+   const steps='<h2>Rechenweg für '+n+' Nm</h2><p>1. '+byId('group').value+' → Adapter '+g.a+' mit Lₜ = '+fmt(g.t)+' mm. Für '+k.name+' beträgt Lₕ = '+fmt(k.h)+' mm.</p><p>2. Idealer Einstellwert bei β = 0°:<br>Mₑq = Mₑff × Lₕ / (Lₕ + Lₜ)<br>= '+fmt(n)+' × '+fmt(k.h)+' / ('+fmt(k.h)+' + '+fmt(g.t)+') = <b>'+fmt(ideal)+' Nm</b>.</p><p>3. Der Wert liegt im Bereich '+fmt(k.min)+'–'+fmt(k.max)+' Nm. Nächster Skalenwert bei '+k.step+' Nm Teilung: <b>'+fmt(setting)+' Nm</b>.</p><p>4. Rückrechnung an der Schraube:<br>'+fmt(setting)+' × ('+fmt(k.h)+' + '+fmt(g.t)+') / '+fmt(k.h)+' = <b>'+fmt(actual)+' Nm</b>.</p><hr>';
+   out.innerHTML=steps+'<h2>Werkzeug und Einstellung</h2><h3>Adapter '+g.a+' · '+k.name+'</h3><strong class="value">'+fmt(setting)+' Nm</strong><p>Nächstgelegener Skalenwert am Schlüssel</p><hr><p>An der Schraube rechnerisch <b>'+fmt(actual)+' Nm</b></p><p>Abweichung vom Wunschwert: '+(actual>n?'+':'')+fmt(actual-n)+' Nm</p><p>Idealer Einstellwert: '+fmt(ideal)+' Nm</p><hr><p>'+fmt(k.min)+'–'+fmt(k.max)+' Nm · Teilung '+k.step+' Nm</p><p class="hint">Rechnung für β = 0°. Vierkant, Bauraum, Teilstrich und zulässige Abweichung anhand der Projektvorgaben prüfen.</p>';
+   return;
+ }
+
+}
+byId('group').onchange=render;
+byId('moment').oninput=render;
+render();
+</script></html>
