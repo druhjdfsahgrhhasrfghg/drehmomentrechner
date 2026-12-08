@@ -5,7 +5,7 @@
 <label for="group">Gewindegrösse</label><select id="group"><option>M24</option><option>M30</option><option>M36</option></select>
 <label for="moment">Gewünschtes Drehmoment an der Schraube (Nm)</label><input type="number" id="moment" min="0" step="any" value="300">
 </article><article id="out" aria-live="polite"></article></section>
-<details open><summary>Massskizze und Herleitung</summary><svg viewBox="0 0 680 185" style="width:100%;max-width:780px" role="img" aria-labelledby="title"><title id="title">Wirksame Längen bei Beta null Grad, schematisch</title>
+<article style="margin:20px 0"><h2>Schlüsseleinstellung und Drehmoment an der Schraube</h2><div id="chart"></div></article><details open><summary>Massskizze und Herleitung</summary><svg viewBox="0 0 680 185" style="width:100%;max-width:780px" role="img" aria-labelledby="title"><title id="title">Wirksame Längen bei Beta null Grad, schematisch</title>
 <path d="M65 75 L65 54 L210 54 L210 75" fill="none" stroke="#26a079" stroke-width="14" stroke-linejoin="round"/><path d="M210 75 H575" stroke="#73898a" stroke-width="13"/><path d="M530 75 H610" stroke="#183936" stroke-width="24" stroke-linecap="round"/>
 <g fill="#fff" stroke="#173c38" stroke-width="3"><circle cx="65" cy="75" r="8"/><rect x="202" y="67" width="16" height="16"/></g><path d="M65 90v40m145-40v40m365-40v40M65 120H575" fill="none" stroke="#345953" stroke-width="2"/>
 <g font-family="system-ui" font-size="17" fill="#173c38"><text x="20" y="28">Schraubenachse</text><text x="185" y="28">Vierkant</text><text x="526" y="28">Griffmitte</text><text id="lt" x="65" y="155"></text><text id="lh" x="340" y="155"></text></g></svg>
@@ -16,21 +16,36 @@ const byId=id=>document.getElementById(id);
 const groups=[{a:1,t:184.36,target:300},{a:1,t:184.36,target:600},{a:2,t:185.61,target:1400}];
 const tools=[{name:'Schlüssel 1 · GEDORE ¾″ · 155–760 Nm',h:719,min:155,max:760,step:10},{name:'Schlüssel 2 · GEDORE 1″ · 600–1’500 Nm',h:1473,min:600,max:1500,step:25}];
 const fmt=n=>n.toLocaleString('de-CH',{maximumFractionDigits:2});
+function drawChart(key, factor, setting) {
+ const maxX = key.max < 1000 ? 800 : 1600;
+ const maxY = key.max < 1000 ? 1000 : 2000;
+ const x = value => 66 + 485 * value / maxX;
+ const y = value => 244 - 202 * value / maxY;
+ let grid = '';
+ for (let i=0; i<=4; i++) {
+   const vx=i*maxX/4, vy=i*maxY/4;
+   grid += `<path d="M66 ${y(vy)}H551 M${x(vx)} 42V244" fill="none" stroke="#d9e4df"/><text x="54" y="${y(vy)+5}" text-anchor="end">${fmt(vy)}</text><text x="${x(vx)}" y="266" text-anchor="middle">${fmt(vx)}</text>`;
+ }
+ const marker=setting==null?'':`<circle cx="${x(setting)}" cy="${y(setting*factor)}" r="7" fill="#b74919" stroke="white" stroke-width="2"/>`;
+ byId('chart').innerHTML=`<p>${key.name} · β = 0°</p><svg viewBox="0 0 590 305" style="width:100%;max-width:760px" role="img" aria-label="Linearer Zusammenhang im Einstellbereich des Schlüssels, Faktor ${fmt(factor)}" fill="#23463f" font-size="15"><text x="66" y="23">Drehmoment an der Schraube (Nm)</text>${grid}<path d="M${x(key.min)} ${y(key.min*factor)} L${x(key.max)} ${y(key.max*factor)}" stroke="#00765c" stroke-width="4"/>${marker}<text x="310" y="295" text-anchor="middle">Einstellung am Schlüssel (Nm)</text></svg><p>Je 10 Nm mehr am Schlüssel steigt das Drehmoment an der Schraube rechnerisch um ${fmt(10*factor)} Nm.</p>${setting==null?'':`<p><b style="color:#a24016">Markierter Punkt</b> · ${fmt(setting)} Nm eingestellt ergeben ${fmt(setting*factor)} Nm an der Schraube.</p>`}`;
+}
 function render(){
  const g=groups[byId('group').selectedIndex];
  const k=tools[g.a-1];
  byId('lt').textContent='Lₜ = '+fmt(g.t)+' mm';byId('lh').textContent='Lₕ = '+fmt(k.h)+' mm';
  const n=byId('moment').valueAsNumber;
  const out=byId('out');
+ const factor=1+g.t/k.h;
+ drawChart(k,factor,null);
  if(!(n>0 && Number.isFinite(n))){out.textContent='Gib ein positives Drehmoment in Nm ein.';return;}
  {
-   const factor=1+g.t/k.h;
    const ideal=n/factor;
    if(ideal<k.min-1e-8||ideal>k.max+1e-8){out.textContent='Adapter '+g.a+' gehört zu '+k.name+'. Erforderlich wären '+fmt(n)+' × '+fmt(k.h)+' / ('+fmt(k.h)+' + '+fmt(g.t)+') = '+fmt(ideal)+' Nm. Dieser Wert liegt ausserhalb des Einstellbereichs.';return;}
    const candidates=[k.min,k.max,Math.floor(ideal/k.step)*k.step,Math.ceil(ideal/k.step)*k.step]
      .filter(x=>x>=k.min && x<=k.max);
    candidates.sort((a,b)=>Math.abs(a-ideal)-Math.abs(b-ideal)||a-b);
    const setting=candidates[0],actual=setting*factor;
+   drawChart(k,factor,setting);
    const steps='<h2>Rechenweg für '+n+' Nm</h2><p>1. '+byId('group').value+' → Adapter '+g.a+' mit Lₜ = '+fmt(g.t)+' mm. Für '+k.name+' beträgt Lₕ = '+fmt(k.h)+' mm.</p><p>2. Idealer Einstellwert bei β = 0°:<br>Mₑq = Mₑff × Lₕ / (Lₕ + Lₜ)<br>= '+fmt(n)+' × '+fmt(k.h)+' / ('+fmt(k.h)+' + '+fmt(g.t)+') = <b>'+fmt(ideal)+' Nm</b>.</p><p>3. Der Wert liegt im Bereich '+fmt(k.min)+'–'+fmt(k.max)+' Nm. Nächster Skalenwert bei '+k.step+' Nm Teilung: <b>'+fmt(setting)+' Nm</b>.</p><p>4. Rückrechnung an der Schraube:<br>'+fmt(setting)+' × ('+fmt(k.h)+' + '+fmt(g.t)+') / '+fmt(k.h)+' = <b>'+fmt(actual)+' Nm</b>.</p><hr>';
    out.innerHTML=steps+'<h2>Werkzeug und Einstellung</h2><h3>Adapter '+g.a+' · '+k.name+'</h3><strong class="value">'+fmt(setting)+' Nm</strong><p>Nächstgelegener Skalenwert am Schlüssel</p><hr><p>An der Schraube rechnerisch <b>'+fmt(actual)+' Nm</b></p><p>Abweichung vom Wunschwert: '+(actual>n?'+':'')+fmt(actual-n)+' Nm</p><p>Idealer Einstellwert: '+fmt(ideal)+' Nm</p><hr><p>'+fmt(k.min)+'–'+fmt(k.max)+' Nm · Teilung '+k.step+' Nm</p><p class="hint">Rechnung für β = 0°. Vierkant, Bauraum, Teilstrich und zulässige Abweichung anhand der Projektvorgaben prüfen.</p>';
    return;
