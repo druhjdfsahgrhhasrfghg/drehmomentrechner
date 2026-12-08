@@ -4,7 +4,7 @@
 </style><main><header><small>K-LABY</small><h1>Drehmomentrechner</h1><p>Gewindegrösse auswählen und das gewünschte Drehmoment an der Schraubverbindung eingeben.</p></header><section><article><h2>Berechnung</h2>
 <label for="group">Gewindegrösse</label><select id="group"><option>M24</option><option>M30</option><option>M36</option></select>
 <label for="moment">Gewünschtes Drehmoment an der Schraube (Nm)</label><input type="number" id="moment" min="0" step="any" value="300">
-</article><article id="out" aria-live="polite"></article></section>
+<details id="custom"><summary>Eigene Werkzeuge verwenden</summary><p class="hint">Aktiviere nur das Werkzeug, das du ersetzen möchtest. Beim Wechsel der Gewindegrösse oder Schliessen dieses Bereichs gilt wieder die automatische Auswahl.</p><label><input type="checkbox" id="useA" style="width:auto"> Eigenen Adapter verwenden</label><div id="af" hidden><label for="lengthA">Wirksame Adapterlänge bei β = 0° (mm)</label><input id="lengthA" type="number" min="0" step="any" autocomplete="off"><p class="hint">Abstand von Vierkantmitte bis Schraubenachse in Richtung der Schlüsselachse.</p><label for="socket">Vierkantaufnahme am Adapter</label><select id="socket"><option value="">Bitte auswählen</option><option>¼″</option><option>⅜″</option><option>½″</option><option>¾″</option><option>1″</option><option>1½″</option></select></div><label><input type="checkbox" id="useK" style="width:auto"> Eigenen Schlüssel verwenden</label><div id="kf" hidden><label for="lengthK">Vierkantmitte bis Griffmitte (mm)</label><input id="lengthK" type="number" min="0" step="any" autocomplete="off"><label for="pin">Antriebsvierkant des Schlüssels</label><select id="pin"><option value="">Bitte auswählen</option><option>¼″</option><option>⅜″</option><option>½″</option><option>¾″</option><option>1″</option><option>1½″</option></select><label for="minK">Kleinster Skalenwert (Nm)</label><input id="minK" type="number" min="0" step="any" autocomplete="off"><label for="maxK">Grösster Skalenwert (Nm)</label><input id="maxK" type="number" min="0" step="any" autocomplete="off"><label for="stepK">Skalenteilung ab kleinstem Wert (Nm)</label><input id="stepK" type="number" min="0" step="any" autocomplete="off"></div></details></article><article id="out" aria-live="polite"></article></section>
 <article style="margin:20px 0"><h2>Schlüsseleinstellung und Drehmoment an der Schraube</h2><div id="chart"></div></article><details open><summary>Massskizze und Herleitung</summary><svg viewBox="0 0 680 185" style="width:100%;max-width:780px" role="img" aria-labelledby="title"><title id="title">Wirksame Längen bei Beta null Grad, schematisch</title>
 <path d="M65 75 L65 54 L210 54 L210 75" fill="none" stroke="#26a079" stroke-width="14" stroke-linejoin="round"/><path d="M210 75 H575" stroke="#73898a" stroke-width="13"/><path d="M530 75 H610" stroke="#183936" stroke-width="24" stroke-linecap="round"/>
 <g fill="#fff" stroke="#173c38" stroke-width="3"><circle cx="65" cy="75" r="8"/><rect x="202" y="67" width="16" height="16"/></g><path d="M65 90v40m145-40v40m365-40v40M65 120H575" fill="none" stroke="#345953" stroke-width="2"/>
@@ -17,8 +17,8 @@ const groups=[{a:1,t:184.36,target:300},{a:1,t:184.36,target:600},{a:2,t:185.61,
 const tools=[{name:'Schlüssel 1 · GEDORE ¾″ · 155–760 Nm',h:719,min:155,max:760,step:10},{name:'Schlüssel 2 · GEDORE 1″ · 600–1’500 Nm',h:1473,min:600,max:1500,step:25}];
 const fmt=n=>n.toLocaleString('de-CH',{maximumFractionDigits:2});
 function drawChart(key, factor, setting) {
- const maxX = key.max < 1000 ? 800 : 1600;
- const maxY = key.max < 1000 ? 1000 : 2000;
+ const maxX = key.max;
+ const maxY = key.max * factor;
  const x = value => 66 + 485 * value / maxX;
  const y = value => 244 - 202 * value / maxY;
  let grid = '';
@@ -30,8 +30,23 @@ function drawChart(key, factor, setting) {
  byId('chart').innerHTML=`<p>${key.name} · β = 0°</p><svg viewBox="0 0 590 305" style="width:100%;max-width:760px" role="img" aria-label="Linearer Zusammenhang im Einstellbereich des Schlüssels, Faktor ${fmt(factor)}" fill="#23463f" font-size="15"><text x="66" y="23">Drehmoment an der Schraube (Nm)</text>${grid}<path d="M${x(key.min)} ${y(key.min*factor)} L${x(key.max)} ${y(key.max*factor)}" stroke="#00765c" stroke-width="4"/>${marker}<text x="310" y="295" text-anchor="middle">Einstellung am Schlüssel (Nm)</text></svg><p>Je 10 Nm mehr am Schlüssel steigt das Drehmoment an der Schraube rechnerisch um ${fmt(10*factor)} Nm.</p>${setting==null?'':`<p><b style="color:#a24016">Markierter Punkt</b> · ${fmt(setting)} Nm eingestellt ergeben ${fmt(setting*factor)} Nm an der Schraube.</p>`}`;
 }
 function render(){
- const g=groups[byId('group').selectedIndex];
- const k=tools[g.a-1];
+ const preset=groups[byId('group').selectedIndex];
+ const g={...preset},k={...tools[preset.a-1]};
+ const ownA=byId('useA').checked,ownK=byId('useK').checked;
+ const adapterName=ownA?'Eigener Adapter':'Adapter '+g.a;
+ const standardDrive=g.a===1?'¾″':'1″';
+ const socket=ownA?byId('socket').value:standardDrive, pin=ownK?byId('pin').value:standardDrive;
+ byId('af').hidden=!ownA;byId('kf').hidden=!ownK;
+ function invalid(message){byId('out').textContent=message;byId('chart').textContent='';byId('lt').textContent='';byId('lh').textContent='';}
+ if(ownA)g.t=byId('lengthA').valueAsNumber;
+ if(ownK){
+   for(const [prop,id] of Object.entries({h:'lengthK',min:'minK',max:'maxK',step:'stepK'}))k[prop]=byId(id).valueAsNumber;
+   k.name='Eigener Schlüssel '+pin+' · '+fmt(k.min)+'–'+fmt(k.max)+' Nm';
+ }
+ if(![g.t,k.h,k.max,k.step].every(v=>Number.isFinite(v)&&v>0)||!Number.isFinite(k.min)||k.min<0){invalid('Bitte alle Werkzeugmasse und Skalenwerte vollständig eingeben. Längen und Teilung müssen positiv sein.');return;}
+ if(k.max<=k.min||k.step>k.max-k.min){invalid('Skalenbereich prüfen: Maximum muss über Minimum liegen und mindestens eine Teilung umfassen.');return;}
+ if(!socket||!pin||socket!==pin){invalid('Vierkante prüfen: Aufnahme am Adapter und Antrieb am Schlüssel müssen gleich gross sein.');return;}
+ if(!Number.isFinite(k.max*(1+g.t/k.h))){invalid('Die eingegebenen Masse ergeben keinen darstellbaren Bereich.');return;}
  byId('lt').textContent='Lₜ = '+fmt(g.t)+' mm';byId('lh').textContent='Lₕ = '+fmt(k.h)+' mm';
  const n=byId('moment').valueAsNumber;
  const out=byId('out');
@@ -40,19 +55,24 @@ function render(){
  if(!(n>0 && Number.isFinite(n))){out.textContent='Gib ein positives Drehmoment in Nm ein.';return;}
  {
    const ideal=n/factor;
-   if(ideal<k.min-1e-8||ideal>k.max+1e-8){out.textContent='Adapter '+g.a+' gehört zu '+k.name+'. Erforderlich wären '+fmt(n)+' × '+fmt(k.h)+' / ('+fmt(k.h)+' + '+fmt(g.t)+') = '+fmt(ideal)+' Nm. Dieser Wert liegt ausserhalb des Einstellbereichs.';return;}
-   const candidates=[k.min,k.max,Math.floor(ideal/k.step)*k.step,Math.ceil(ideal/k.step)*k.step]
+   if(ideal<k.min-1e-8||ideal>k.max+1e-8){out.textContent=adapterName+' mit '+k.name+'. Erforderlich wären '+fmt(n)+' × '+fmt(k.h)+' / ('+fmt(k.h)+' + '+fmt(g.t)+') = '+fmt(ideal)+' Nm. Dieser Wert liegt ausserhalb des Einstellbereichs.';return;}
+   const origin=ownK?k.min:0;
+   const position=(ideal-origin)/k.step;
+   const candidates=[k.min,k.max,origin+Math.floor(position)*k.step,origin+Math.ceil(position)*k.step]
      .filter(x=>x>=k.min && x<=k.max);
    candidates.sort((a,b)=>Math.abs(a-ideal)-Math.abs(b-ideal)||a-b);
    const setting=candidates[0],actual=setting*factor;
    drawChart(k,factor,setting);
-   const steps='<h2>Rechenweg für '+n+' Nm</h2><p>1. '+byId('group').value+' → Adapter '+g.a+' mit Lₜ = '+fmt(g.t)+' mm. Für '+k.name+' beträgt Lₕ = '+fmt(k.h)+' mm.</p><p>2. Idealer Einstellwert bei β = 0°:<br>Mₑq = Mₑff × Lₕ / (Lₕ + Lₜ)<br>= '+fmt(n)+' × '+fmt(k.h)+' / ('+fmt(k.h)+' + '+fmt(g.t)+') = <b>'+fmt(ideal)+' Nm</b>.</p><p>3. Der Wert liegt im Bereich '+fmt(k.min)+'–'+fmt(k.max)+' Nm. Nächster Skalenwert bei '+k.step+' Nm Teilung: <b>'+fmt(setting)+' Nm</b>.</p><p>4. Rückrechnung an der Schraube:<br>'+fmt(setting)+' × ('+fmt(k.h)+' + '+fmt(g.t)+') / '+fmt(k.h)+' = <b>'+fmt(actual)+' Nm</b>.</p><hr>';
-   out.innerHTML=steps+'<h2>Werkzeug und Einstellung</h2><h3>Adapter '+g.a+' · '+k.name+'</h3><strong class="value">'+fmt(setting)+' Nm</strong><p>Nächstgelegener Skalenwert am Schlüssel</p><hr><p>An der Schraube rechnerisch <b>'+fmt(actual)+' Nm</b></p><p>Abweichung vom Wunschwert: '+(actual>n?'+':'')+fmt(actual-n)+' Nm</p><p>Idealer Einstellwert: '+fmt(ideal)+' Nm</p><hr><p>'+fmt(k.min)+'–'+fmt(k.max)+' Nm · Teilung '+k.step+' Nm</p><p class="hint">Rechnung für β = 0°. Vierkant, Bauraum, Teilstrich und zulässige Abweichung anhand der Projektvorgaben prüfen.</p>';
+   const steps='<h2>Rechenweg für '+n+' Nm</h2><p>1. '+byId('group').value+' → '+adapterName+' mit Lₜ = '+fmt(g.t)+' mm. Für '+k.name+' beträgt Lₕ = '+fmt(k.h)+' mm.</p><p>2. Idealer Einstellwert bei β = 0°:<br>Mₑq = Mₑff × Lₕ / (Lₕ + Lₜ)<br>= '+fmt(n)+' × '+fmt(k.h)+' / ('+fmt(k.h)+' + '+fmt(g.t)+') = <b>'+fmt(ideal)+' Nm</b>.</p><p>3. Der Wert liegt im Bereich '+fmt(k.min)+'–'+fmt(k.max)+' Nm. Nächster Skalenwert bei '+k.step+' Nm Teilung: <b>'+fmt(setting)+' Nm</b>.</p><p>4. Rückrechnung an der Schraube:<br>'+fmt(setting)+' × ('+fmt(k.h)+' + '+fmt(g.t)+') / '+fmt(k.h)+' = <b>'+fmt(actual)+' Nm</b>.</p><hr>';
+   out.innerHTML=steps+'<h2>Werkzeug und Einstellung</h2><h3>'+adapterName+' · '+k.name+'</h3><strong class="value">'+fmt(setting)+' Nm</strong><p>Nächstgelegener Skalenwert am Schlüssel</p><hr><p>An der Schraube rechnerisch <b>'+fmt(actual)+' Nm</b></p><p>Abweichung vom Wunschwert: '+(actual>n?'+':'')+fmt(actual-n)+' Nm</p><p>Idealer Einstellwert: '+fmt(ideal)+' Nm</p><hr><p>'+fmt(k.min)+'–'+fmt(k.max)+' Nm · Teilung '+k.step+' Nm</p><p class="hint">Rechnung für β = 0°. Vierkant, Bauraum, Teilstrich und zulässige Abweichung anhand der Projektvorgaben prüfen.</p>';
    return;
  }
 
 }
-byId('group').onchange=render;
+function resetTools(){byId('useA').checked=false;byId('useK').checked=false;render();}
+byId('group').onchange=resetTools;
+byId('custom').ontoggle=()=>{if(!byId('custom').open)resetTools();};
+byId('custom').oninput=render;
 byId('moment').oninput=render;
 render();
 </script></html>
