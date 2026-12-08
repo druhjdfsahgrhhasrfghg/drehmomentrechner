@@ -5,7 +5,7 @@
 <label for="group">Gewindegrösse</label><select id="group"><option>M24</option><option>M30</option><option>M36</option></select>
 <label for="moment">Gewünschtes Drehmoment an der Schraube (Nm)</label><input type="number" id="moment" min="0" step="any" value="300">
 <label for="beta">Winkel β (−30° bis +30°)</label><input id="beta" type="number" step="any" min="-30" max="30" value="0"><p class="hint">β ist der Winkel zwischen Adapter-Hauptschenkel und Schlüsselachse. Positives β vergrössert den Winkel γ zwischen Achsverbindung und Schlüsselachse.</p><a href="./">Rechner für die Grundstellung</a></article><article id="out" aria-live="polite"></article></section>
-<details open><summary>Massskizze und Herleitung</summary><p>Skizze der aktuellen Stellung, schematisch. Die gestrichelte Linie zeigt die Projektion auf die Schlüsselachse.</p><svg viewBox="0 0 660 250" style="width:100%" role="img" aria-label="Wirksame Hebellängen"><path d="M210 165H600" stroke="#768c87" stroke-width="11"/><path id="adapter" fill="none" stroke="#258866" stroke-width="10"/><path id="projection" fill="none" stroke="#2b615c" stroke-dasharray="5 4"/><g font-size="16" fill="#173936"><text x="210" y="188">Vierkant</text><text x="545" y="188">Griffmitte</text><text id="lt" x="8" y="232"></text><text id="lh" x="340" y="232"></text></g></svg><p>Mₑq = F × Lₕ. An der Verbindung gilt Mₑff = F × (Lₕ + Lₜ,eff). Durch Einsetzen von F = Mₑq / Lₕ erhält man die unten verwendete Umrechnung. Die Handkraft wirkt senkrecht zur Schlüsselachse.</p><p>Geometrieannahme: α stammt aus «Berechnung neu Test» (26,1° bzw. 36,8°). Die Nullprojektionen stammen aus den neueren Zeichnungen (184,36 bzw. 185,61 mm). Besonders für Adapter 1 weicht das frühere Längenmass (183 mm) ab. α am aktuellen CAD-Stand vor Montage bestätigen.</p></details></main>
+<details open><summary>Massskizze und Herleitung</summary><div id="geometry"></div><p><b>α (Alpha)</b> gehört zur Form des Adapters. <b>β (Beta)</b> stellst du ein, indem du den Adapter gegenüber dem Schlüssel drehst. Bei β = 0° liegen der Hauptschenkel und die Schlüsselachse parallel.</p><p>Mₑq = F × Lₕ. An der Verbindung gilt Mₑff = F × (Lₕ + Lₜ,eff). Durch Einsetzen von F = Mₑq / Lₕ erhält man die unten verwendete Umrechnung. Die Handkraft wirkt senkrecht zur Schlüsselachse.</p><p>Geometrieannahme: α stammt aus «Berechnung neu Test» (26,1° bzw. 36,8°). Die Nullprojektionen stammen aus den neueren Zeichnungen (184,36 bzw. 185,61 mm). Besonders für Adapter 1 weicht das frühere Längenmass (183 mm) ab. α am aktuellen CAD-Stand vor Montage bestätigen.</p></details></main>
 <script>
 const byId=id=>document.getElementById(id);
 const groups=[{a:1,t:184.36,target:300},{a:1,t:184.36,target:600},{a:2,t:185.61,target:1400}];
@@ -16,12 +16,23 @@ function render(){
  const k=tools[g.a-1];
  const beta=byId('beta').valueAsNumber,alpha=g.a===1?26.1:36.8;
  const n=byId('moment').valueAsNumber,out=byId('out');
- if(!Number.isFinite(beta)||Math.abs(beta)>30){out.textContent='Winkel von −30° bis +30° eingeben.';byId('adapter').setAttribute('d','');byId('projection').setAttribute('d','');byId('lt').textContent='';byId('lh').textContent='';return;}
+ if(!Number.isFinite(beta)||Math.abs(beta)>30){out.textContent='Winkel von −30° bis +30° eingeben.';byId('geometry').replaceChildren();return;}
  const rad=Math.PI/180,H=g.t/Math.cos(alpha*rad),gamma=alpha+beta,t=H*Math.cos(gamma*rad);
- const x=210-150*Math.cos(gamma*rad),y=165-150*Math.sin(gamma*rad);
- byId('adapter').setAttribute('d','M210 165 L'+(210-40*Math.sin(beta*rad))+' '+(165-40*Math.cos(beta*rad))+' L'+x+' '+y);
- byId('projection').setAttribute('d','M'+x+' '+y+' V203 H210 V168');
- byId('lt').textContent='Lₜ,eff = '+fmt(t)+' mm';byId('lh').textContent='Lₕ = '+fmt(k.h)+' mm';
+ const point=(angle,r)=>[285-r*Math.cos(angle*rad),190-r*Math.sin(angle*rad)];
+ const pos=(angle,r)=>point(angle,r).join(' ');
+ const arc=(a,b,r)=>'M'+pos(a,r)+' A'+r+' '+r+' 0 0 '+(b>=a?1:0)+' '+pos(b,r);
+ const [sx,sy]=point(gamma,152);
+ byId('geometry').innerHTML=`<svg viewBox="0 0 590 320" style="width:100%;background:#f4f8f6;border-radius:12px;margin-top:16px" role="img" aria-label="Winkelskizze für Adapter ${g.a}, Alpha ${alpha} Grad, Beta ${beta} Grad">
+ <path d="M38 190 H550" stroke="#879998" stroke-dasharray="5 5"/><path d="M285 190 H520" stroke="#506660" stroke-width="9"/><path d="M455 190 H528" stroke="#183936" stroke-width="20" stroke-linecap="round"/>
+ <path d="M285 190 L${pos(beta,172)}" stroke="#00866b" stroke-width="3"/><path d="M285 190 L${sx} ${sy}" stroke="#50608d" stroke-width="3" stroke-dasharray="7 4"/>
+ <path d="${arc(beta,gamma,52)}" fill="none" stroke="#57509a" stroke-width="3"/><path d="${arc(0,beta,105)}" fill="none" stroke="#ad5618" stroke-width="3"/>
+ <text x="${point(beta+alpha/2,68)[0]}" y="${point(beta+alpha/2,68)[1]}" fill="#57509a" font-size="18">α</text>
+ <text x="${point(beta/2,119)[0]-12}" y="${point(beta/2,119)[1]+(beta>=0?17:-4)}" fill="#984411" font-size="18">β</text>
+ <circle cx="${sx}" cy="${sy}" r="6" fill="#50608d"/><text x="${sx}" y="${sy-12}" text-anchor="middle" font-size="15">Schraubenachse</text>
+ <rect x="279" y="184" width="12" height="12" fill="white" stroke="#173936"/><text x="291" y="216" font-size="15">Vierkant</text>
+ <text x="420" y="168" font-size="15">Schlüsselachse</text><path d="M${sx} ${sy+8} V290 H285 V280" stroke="#758d84" fill="none" stroke-dasharray="3 4"/>
+ <text x="145" y="312" font-size="16">Lₜ,eff = ${fmt(t)} mm</text><text x="351" y="312" font-size="16">Lₕ = ${fmt(k.h)} mm</text></svg>
+ <p><span style="color:#00705c">━ Richtung des Hauptschenkels</span> · <span style="color:#505e86">┄ Verbindung der beiden Drehachsen</span></p><p><b>α = ${fmt(alpha)}° · β = ${fmt(beta)}° · γ = ${fmt(gamma)}°</b></p>`;
  if(!(n>0 && Number.isFinite(n))){out.textContent='Gib ein positives Drehmoment in Nm ein.';return;}
  {
    const factor=1+t/k.h;
